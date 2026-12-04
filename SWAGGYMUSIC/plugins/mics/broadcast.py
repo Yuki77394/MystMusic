@@ -1,4 +1,5 @@
 import asyncio
+import os
 
 from pyrogram import filters
 from pyrogram.enums import ChatMembersFilter
@@ -18,6 +19,74 @@ from SWAGGYMUSIC.utils.formatters import alpha_to_int
 from config import adminlist
 
 IS_BROADCASTING = False
+
+
+async def _copy_broadcast_message(
+    target_client,
+    chat_id,
+    source_chat_id,
+    source_message,
+    reply_markup=None,
+    spoiler_file=None,
+):
+    """Copy a message while explicitly preserving Telegram media spoilers.
+
+    Pyrogram 2.0.106's copy_message() does not expose has_spoiler. For
+    spoiler media, re-upload the downloaded source with has_spoiler=True;
+    for every other message keep the normal server-side copy behaviour.
+    """
+    has_spoiler = bool(getattr(source_message, "has_media_spoiler", False))
+
+    if not has_spoiler or not spoiler_file:
+        return await target_client.copy_message(
+            chat_id=chat_id,
+            from_chat_id=source_chat_id,
+            message_id=source_message.id,
+            reply_markup=reply_markup,
+        )
+
+    common = {
+        "chat_id": chat_id,
+        "caption": source_message.caption or "",
+        "caption_entities": source_message.caption_entities,
+        "has_spoiler": True,
+        "reply_markup": reply_markup,
+    }
+
+    if source_message.photo:
+        return await target_client.send_photo(
+            photo=spoiler_file,
+            **common,
+        )
+
+    if source_message.video:
+        video = source_message.video
+        return await target_client.send_video(
+            video=spoiler_file,
+            duration=video.duration,
+            width=video.width,
+            height=video.height,
+            supports_streaming=getattr(video, "supports_streaming", True),
+            **common,
+        )
+
+    if source_message.animation:
+        animation = source_message.animation
+        return await target_client.send_animation(
+            animation=spoiler_file,
+            duration=animation.duration,
+            width=animation.width,
+            height=animation.height,
+            **common,
+        )
+
+    # Safety fallback for an unrecognised media type.
+    return await target_client.copy_message(
+        chat_id=chat_id,
+        from_chat_id=source_chat_id,
+        message_id=source_message.id,
+        reply_markup=reply_markup,
+    )
 
 
 @app.on_message(filters.command("broadcast") & SUDOERS)
@@ -52,9 +121,21 @@ async def braodcast_message(client, message, _):
             return await message.reply_text(_["broad_8"])
 
     IS_BROADCASTING = True
+    spoiler_file = None
+    source_message = None
 
     try:
         await message.reply_text(_["broad_1"])
+
+        if message.reply_to_message:
+            source_message = await app.get_messages(y, x)
+            if getattr(source_message, "has_media_spoiler", False):
+                spoiler_file = await app.download_media(source_message)
+                if not spoiler_file:
+                    await message.reply_text(
+                        "Could not download the spoiler media; broadcast was stopped to avoid removing its spoiler."
+                    )
+                    return
 
         # ================= CHAT BROADCAST =================
         if "-nobot" not in message.text:
@@ -71,11 +152,8 @@ async def braodcast_message(client, message, _):
                     if message.reply_to_message:
                         # COPY instead of FORWARD:
                         # no forwarded-from tag and reply markup is preserved.
-                        m = await app.copy_message(
-                            chat_id=i,
-                            from_chat_id=y,
-                            message_id=x,
-                            reply_markup=reply_markup,
+                        m = await _copy_broadcast_message(
+                            app, i, y, source_message, reply_markup, spoiler_file
                         )
                     else:
                         m = await app.send_message(i, text=query)
@@ -120,11 +198,8 @@ async def braodcast_message(client, message, _):
                 try:
                     if message.reply_to_message:
                         # COPY instead of FORWARD to avoid forwarded attribution.
-                        await app.copy_message(
-                            chat_id=i,
-                            from_chat_id=y,
-                            message_id=x,
-                            reply_markup=reply_markup,
+                        await _copy_broadcast_message(
+                            app, i, y, source_message, reply_markup, spoiler_file
                         )
                     else:
                         await app.send_message(i, text=query)
@@ -155,11 +230,13 @@ async def braodcast_message(client, message, _):
                 async for dialog in assistant_client.get_dialogs():
                     try:
                         if message.reply_to_message:
-                            await assistant_client.copy_message(
-                                chat_id=dialog.chat.id,
-                                from_chat_id=y,
-                                message_id=x,
-                                reply_markup=reply_markup,
+                            await _copy_broadcast_message(
+                                assistant_client,
+                                dialog.chat.id,
+                                y,
+                                source_message,
+                                reply_markup,
+                                spoiler_file,
                             )
                         else:
                             await assistant_client.send_message(
@@ -184,6 +261,12 @@ async def braodcast_message(client, message, _):
             await aw.edit_text(text)
 
     finally:
+        if spoiler_file and os.path.isfile(spoiler_file):
+            try:
+                os.remove(spoiler_file)
+            except OSError as e:
+                print(f"Broadcast spoiler temp-file cleanup error: {e}")
+
         # Always release the broadcast lock, even if an unexpected
         # exception occurs during the broadcast.
         IS_BROADCASTING = False
