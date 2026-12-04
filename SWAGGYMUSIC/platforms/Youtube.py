@@ -12,7 +12,7 @@ API_URL = os.environ.get("SHRUTI_API_URL", "https://api.shrutibots.in")
 
 API_KEY = os.environ.get(
     "SHRUTI_API_KEY",
-    "ShrutiBotsgbxTAhugEwUZWzgaosDX"
+    "ShrutiBotsLnW9UWsHuHWgpKwdxsDR"
 )
 
 DOWNLOAD_DIR = "downloads"
