@@ -17,8 +17,8 @@ from pyrogram.types import (
 from pyrogram.enums import ButtonStyle
 
 import config
-from VIVAANXMUSIC import app
-from VIVAANXMUSIC.utils.database import get_assistant, get_lang
+from SWAGGYMUSIC import app
+from SWAGGYMUSIC.utils.database import get_assistant, get_lang
 from strings import get_string
 
 
