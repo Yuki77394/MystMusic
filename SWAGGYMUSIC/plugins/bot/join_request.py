@@ -1,6 +1,6 @@
-
 # =======================================================
 # 📩 JOIN REQUEST → PRIVATE WELCOME
+#
 # Original code ©️ kirti Bots (kirtibots), MIT License
 # =======================================================
 
@@ -14,43 +14,39 @@ from pyrogram.types import (
     InlineKeyboardButton,
     InlineKeyboardMarkup,
 )
-from pyrogram.enums import ButtonStyle
 
 import config
-from SWAGGYMUSIC import app
-from SWAGGYMUSIC.utils.database import get_assistant, get_lang
+from VIVAANXMUSIC import app
+from VIVAANXMUSIC.utils.database import get_assistant, get_lang
 from strings import get_string
 
 
+# group=10: Manager/assisuser.py already has a join request handler in group 0,
+# and Pyrogram runs only one matching handler per group.
 @app.on_chat_join_request(group=10)
 async def join_request_welcome(client, request: ChatJoinRequest):
-
     user = request.from_user
 
     if not user:
         return
 
     try:
+        # The assistant's own request is handled in assisuser.py
         assistant = await get_assistant(request.chat.id)
-
-        if assistant and user.id == assistant.id:
+        if user.id == assistant.id:
             return
 
         language = await get_lang(request.chat.id)
         _ = get_string(language)
 
-        user_chat_id = (
-            getattr(request, "user_chat_id", None) or user.id
-        )
+        user_chat_id = getattr(request, "user_chat_id", None) or user.id
 
-        group_title = html.escape(
-            request.chat.title or "ᴛʜɪs ɢʀᴏᴜᴘ"
-        )
+        group_title = html.escape(request.chat.title or "ᴛʜɪs ɢʀᴏᴜᴘ")
 
         caption = (
             f"<b>❏ ˹ᴡєʟᴄᴏϻє, {user.mention} 🇮🇳˼</b>\n\n"
             f"˹ʏᴏᴜʀ ʀєǫᴜєsᴛ ᴛᴏ ᴊᴏɪη "
-            f"<b>{group_title}</b> ʜᴧs ʙєєη ʀєᴄєɪᴠᴇᴅ˼ ✅\n\n"
+            f"<b>{group_title}</b> ʜᴧs ʙєєη ʀєᴄєɪᴠєᴅ˼ ✅\n\n"
             f"˹єηᴊσʏ ᴜηʟɪϻɪᴛєᴅ ϻᴜsɪᴄ ᴧηᴅ ᴠɪʙєs˼ 🎧\n\n"
             f"❏ ʜɪɢʜ ǫᴜᴧʟɪᴛʏ ϻᴜsɪᴄ 🎶\n"
             f"❏ ғᴧsᴛ & sϻᴏᴏᴛʜ ᴘʟᴧʏʙᴧᴄᴋ ♡\n"
@@ -60,24 +56,10 @@ async def join_request_welcome(client, request: ChatJoinRequest):
 
         keyboard = InlineKeyboardMarkup(
             [
+                [InlineKeyboardButton("ᴍσʀє ɪηғσ", callback_data="abot_cb")],
                 [
-                    InlineKeyboardButton(
-                        "ᴍσʀє ɪηғσ",
-                        callback_data="abot_cb",
-                        style=ButtonStyle.PRIMARY,
-                    )
-                ],
-                [
-                    InlineKeyboardButton(
-                        "ᴜᴘᴅᴧᴛєs",
-                        url=config.SUPPORT_CHANNEL,
-                        style=ButtonStyle.SUCCESS,
-                    ),
-                    InlineKeyboardButton(
-                        "sᴜᴘᴘσʀᴛ",
-                        url=config.SUPPORT_CHAT,
-                        style=ButtonStyle.DANGER,
-                    ),
+                    InlineKeyboardButton("ᴜᴘᴅᴧᴛєs", url=config.SUPPORT_CHANNEL),
+                    InlineKeyboardButton("sᴜᴘᴘσʀᴛ", url=config.SUPPORT_CHAT),
                 ],
             ]
         )
@@ -91,20 +73,14 @@ async def join_request_welcome(client, request: ChatJoinRequest):
         )
 
     except Exception as ex:
-        print(
-            f"[JOIN REQUEST] {type(ex).__name__}: {ex}"
-        )
+        print(f"[JOIN REQUEST] {ex}")
 
 
-@app.on_callback_query(
-    filters.regex(r"^abot_cb$") & ~config.BANNED_USERS
-)
+@app.on_callback_query(filters.regex(r"^abot_cb$") & ~config.BANNED_USERS)
 async def join_request_more_info(client, query: CallbackQuery):
-
     await query.answer(
         "🎧 Music bot for Telegram voice chats.\n\n"
-        "Add me to your group, make me admin, "
-        "then use /play with a song name.\n\n"
+        "Add me to your group, make me admin, then use /play with a song name.\n\n"
         "Send /start for all commands.",
         show_alert=True,
     )
